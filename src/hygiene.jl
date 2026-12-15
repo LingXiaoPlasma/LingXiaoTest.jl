@@ -178,8 +178,8 @@ end
 """
     run_amrex_mpi_test(script::AbstractString; ranks::Integer = 2, project::AbstractString = Base.active_project(), env::Dict{String, String} = Dict{String, String}())
 
-Execute an AMReX-cluster MPI test script via `AMReX_jll.MPICH_jll` `mpiexec`, stripping
-`LD_LIBRARY_PATH` and clamping `OMP_NUM_THREADS`/`OPENBLAS_NUM_THREADS` to `1`.
+Execute an AMReX-cluster MPI test script via `AMReX`'s active `jlamrex_jll` / `MPIPreferences` `mpiexec`, stripping
+`LD_LIBRARY_PATH` (on Linux) and clamping `OMP_NUM_THREADS`/`OPENBLAS_NUM_THREADS` to `1`.
 """
 function run_amrex_mpi_test(
         script::AbstractString;
