@@ -10,7 +10,7 @@ jobs:
   julia:
     uses: LingXiaoPlasma/.github/.github/workflows/ci-julia.yml@main
     with:
-      julia-versions: '["1.11", "1"]'
+      julia-versions: '["1"]'
       os-list: '["ubuntu-latest"]'
       run-runic: true
       registry-url: 'https://github.com/LingXiaoPlasma/LingXiaoRegistry.git'
