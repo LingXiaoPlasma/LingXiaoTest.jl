@@ -1,6 +1,8 @@
+<img align="right" src="https://raw.githubusercontent.com/LingXiaoPlasma/.github/main/assets/logo.svg" alt="LingXiaoPlasma logo" width="110">
+
 # LingXiaoTest.jl
 
-Shared testing, verification, code-hygiene, dispersion-relation reference, and SWMF `.out` round-trip utilities for the LingXiaoPlasma ecosystem.
+Shared testing, verification, code-hygiene, dispersion-relation reference, and SWMF `.out` round-trip utilities for the **LingXiaoPlasma** (**灵鸮 / 凌霄**, *Língxiāo*) ecosystem.
 
 ## Features
 
