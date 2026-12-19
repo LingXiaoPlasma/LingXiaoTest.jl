@@ -9,7 +9,7 @@ See [README.md](./README.md) for the overview of `LingXiaoTest.jl` (shared test-
 - Respect manual user edits to code you wrote; explain concerns and ask before reintroducing modified or deleted code.
 
 # Dependencies and environments
-- Never edit `Manifest.toml` manually. Manage dependencies with `Pkg.add` and `Pkg.rm`; edit [Project.toml](./Project.toml) directly only for `[compat]` (minimum supported Julia version is `1.11`).
+- Never edit `Manifest.toml` manually. Manage dependencies with `Pkg.add` and `Pkg.rm`; edit [Project.toml](./Project.toml) directly only for `[compat]` (minimum supported Julia version is `1.13`).
 - `LingXiaoTest` is a test-only package (consumed via `[extras]`/`[targets]` in solver repos, never `[deps]`). Keep optional heavy integrations (`AMReX`, `Documenter`, `JET`, `MPI`) in `[weakdeps]` + `ext/`.
 
 # Testing
