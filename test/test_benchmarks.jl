@@ -160,5 +160,33 @@
         )
         @test all(c -> c.status === :pass, evaluate_contract(lw, res_lw))
         @test all(c -> c.status === :pass, evaluate_parity(lw, res_lw, res_lw))
+
+        # Force-free current sheet reconnection
+        ff = LingXiaoBase.ForceFreeReconnectionSpec(; profile = :physics)
+        th_ff_id = forcefree_reconnection_theory(ff, LingXiaoBase.IdealMHDTier())
+        th_ff_hl = forcefree_reconnection_theory(ff, LingXiaoBase.HallMHDTier())
+        @test !th_ff_id.expected_fast && !th_ff_id.expect_hall_dbz
+        @test th_ff_hl.expected_fast && th_ff_hl.expect_hall_dbz
+        @test th_ff_id.B_total_sq ≈ ff.B0^2 + ff.Bg^2
+
+        nx_ff, ny_ff = 16, 12
+        xs_ff = collect(range(-0.5 * ff.Lx_di, 0.5 * ff.Lx_di; length = nx_ff))
+        ys_ff = collect(range(-0.5 * ff.Ly_di, 0.5 * ff.Ly_di; length = ny_ff))
+        bx_ff = [LingXiaoBase.force_free_equilibrium(x, y, ff).Bx for x in xs_ff, y in ys_ff]
+        by_ff = [LingXiaoBase.force_free_equilibrium(x, y, ff).By for x in xs_ff, y in ys_ff]
+        bz_ff = [LingXiaoBase.force_free_equilibrium(x, y, ff).Bz0 + 0.05 * sign(x * y) for x in xs_ff, y in ys_ff]
+        t_ff = collect(range(0.0, 30.0; length = 31))
+        res_ff = LingXiaoBase.BenchmarkResult(;
+            case_id = :forcefree_reconnection_2d, profile = :physics, solver = "LingXiaoPIC.jl",
+            model = "hybrid", tier = :HybridKineticTier,
+            coords = Dict{String, Vector{Float64}}("x" => xs_ff, "y" => ys_ff),
+            fields = Dict{String, Array{Float64}}("ni" => ones(nx_ff, ny_ff), "bx" => bx_ff, "by" => by_ff, "bz" => bz_ff),
+            timeseries = Dict("t" => t_ff, "delta_psi" => 0.08 .* t_ff, "E_R" => fill(0.08, length(t_ff)), "total_energy" => fill(1.0, length(t_ff))),
+        )
+        fm = extract_forcefree_metrics(res_ff, ff)
+        @test fm.max_abs_dbz ≈ 0.05 rtol = 1.0e-12
+        @test fm.quadrupole_dbz_score > 0.99
+        @test all(c -> c.status === :pass, evaluate_contract(ff, res_ff))
+        @test all(c -> c.status === :pass, evaluate_parity(ff, res_ff, res_ff))
     end
 end

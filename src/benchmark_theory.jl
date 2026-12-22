@@ -260,6 +260,39 @@ function gem_reconnection_theory(
 end
 
 """
+    forcefree_reconnection_theory(spec::ForceFreeReconnectionSpec, tier::AbstractModelTier)
+
+Return tier-appropriate reconnection rate (`E_R`) and out-of-plane Hall perturbation
+(`δBz = Bz - Bz0`) expectations for the 2D force-free current-sheet reconnection benchmark.
+"""
+function forcefree_reconnection_theory(
+        spec::LingXiaoBase.ForceFreeReconnectionSpec,
+        tier::LingXiaoBase.AbstractModelTier,
+    )
+    caps = LingXiaoBase.model_capabilities(tier)
+    b_tot_sq = spec.B0 * spec.B0 + spec.Bg * spec.Bg
+    if !caps.has_hall
+        return (
+            expected_fast = false,
+            E_R_min = 0.0,
+            E_R_max = 0.08,
+            expect_hall_dbz = false,
+            B_total_sq = b_tot_sq,
+        )
+    else
+        return (
+            expected_fast = true,
+            # Calibrated to 20x10 d_i, lambda=1 d_i, Bg=0.3, dB/B0=0.05, T=30 wci^-1:
+            # FLEKS peaks at E_R~0.027 and Hall/kinetic solvers cluster in 0.012-0.043 (Ideal MHD <= 0.010).
+            E_R_min = 0.012,
+            E_R_max = 0.35,
+            expect_hall_dbz = true,
+            B_total_sq = b_tot_sq,
+        )
+    end
+end
+
+"""
     magnetosphere_theory(spec::ScaledMagnetosphere2DSpec, tier::AbstractModelTier)
 
 Return tier-appropriate physical standoff bounds and inner-shell field expectations for

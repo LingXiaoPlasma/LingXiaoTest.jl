@@ -38,10 +38,10 @@ export run_grouped_tests
 export mms_convergence_rate, verify_convergence_order, check_conservation, @test_zero_alloc
 export verify_ka_cpu_parity, verify_allowscalar_free, check_alloc_regression
 export alfven_whistler_theory, iaw_theory, pcai_theory, brio_wu_theory,
-    gem_reconnection_theory, magnetosphere_theory,
+    gem_reconnection_theory, forcefree_reconnection_theory, magnetosphere_theory,
     orszag_tang_theory, landau_damping_theory, two_stream_theory, lunar_wake_theory
 export CheckResult, fit_exponential_mode, extract_wave_frequency,
-    extract_magnetosphere_metrics, extract_gem_metrics,
+    extract_magnetosphere_metrics, extract_gem_metrics, extract_forcefree_metrics,
     extract_orszag_tang_metrics, extract_landau_metrics,
     extract_two_stream_metrics, extract_lunar_wake_metrics,
     evaluate_contract, evaluate_parity

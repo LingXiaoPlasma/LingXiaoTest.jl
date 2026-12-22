@@ -345,6 +345,111 @@ function extract_gem_metrics(
     )
 end
 
+"""
+    extract_forcefree_metrics(res::BenchmarkResult, spec::ForceFreeReconnectionSpec)
+
+Compute 2D force-free reconnection diagnostics (`delta_psi_max`, `E_R_peak`, `t_peak`,
+`max_abs_dbz`, `quadrupole_dbz_score`, `max_abs_jz`) from `res`, where
+`δBz = Bz - sqrt(Bg^2 + B0^2 * sech^2(y / lambda))`.
+"""
+function extract_forcefree_metrics(
+        res::LingXiaoBase.BenchmarkResult,
+        spec::LingXiaoBase.ForceFreeReconnectionSpec,
+    )
+    delta_psi = get(res.timeseries, "delta_psi", Float64[])
+    t = get(res.timeseries, "t", Float64[])
+    er_ts = get(res.timeseries, "E_R", Float64[])
+
+    delta_psi_max = isempty(delta_psi) ? NaN : maximum(delta_psi) - delta_psi[1]
+    e_r_peak = NaN
+    t_peak = NaN
+    if !isempty(er_ts)
+        # Skip index 1 if it is the initial 0-padded derivative entry when multiple points exist
+        start_i = (length(er_ts) >= 2 && er_ts[1] == 0.0) ? 2 : 1
+        vals = view(er_ts, start_i:length(er_ts))
+        rel_idx = argmax(abs.(vals))
+        idx = start_i + rel_idx - 1
+        e_r_peak = abs(er_ts[idx])
+        if length(t) == length(er_ts)
+            t_peak = t[idx]
+        end
+    elseif length(delta_psi) >= 2 && length(t) == length(delta_psi)
+        rates = [(delta_psi[i] - delta_psi[i - 1]) / max(t[i] - t[i - 1], 1.0e-12) for i in 2:length(t)]
+        idx = argmax(rates)
+        e_r_peak = rates[idx]
+        t_peak = t[idx + 1]
+    end
+
+    bz = get(res.fields, "bz", zeros(Float64, 0, 0))
+    max_abs_dbz = 0.0
+    quad_score = NaN
+    if !isempty(bz) && haskey(res.coords, "x") && haskey(res.coords, "y")
+        xr = res.coords["x"]
+        yr = res.coords["y"]
+        xm = 0.5 * (xr[1] + xr[end])
+        ym = 0.5 * (yr[1] + yr[end])
+        acc = 0.0
+        norm_acc = 0.0
+        lam = spec.lambda_di
+        b02 = spec.B0 * spec.B0
+        bg2 = spec.Bg * spec.Bg
+        @inbounds for j in eachindex(yr)
+            u = yr[j] / lam
+            sech = abs(u) > 40.0 ? 0.0 : inv(cosh(u))
+            bz0 = sqrt(bg2 + b02 * sech * sech)
+            sy = yr[j] - ym
+            for i in eachindex(xr)
+                dbz = bz[i, j] - bz0
+                adbz = abs(dbz)
+                adbz > max_abs_dbz && (max_abs_dbz = adbz)
+                s = sign((xr[i] - xm) * sy)
+                acc += s * dbz
+                norm_acc += adbz
+            end
+        end
+        quad_score = norm_acc > 0.0 ? abs(acc) / norm_acc : 0.0
+    end
+
+    jz = get(res.fields, "jz", zeros(Float64, 0, 0))
+    if isempty(jz) && haskey(res.fields, "bx") && haskey(res.fields, "by") &&
+            haskey(res.coords, "x") && haskey(res.coords, "y")
+        bx = res.fields["bx"]
+        by = res.fields["by"]
+        xr = res.coords["x"]
+        yr = res.coords["y"]
+        nx, ny = size(bx)
+        if nx >= 3 && ny >= 3 && size(by) == (nx, ny)
+            dx = abs(xr[2] - xr[1])
+            dy = abs(yr[2] - yr[1])
+            jz_comp = Matrix{Float64}(undef, nx, ny)
+            @inbounds for j in 1:ny, i in 1:nx
+                ip = i == nx ? 1 : i + 1
+                im = i == 1 ? nx : i - 1
+                dby_dx = (by[ip, j] - by[im, j]) / (2.0 * dx)
+                dbx_dy = if j == 1
+                    (bx[i, 2] - bx[i, 1]) / dy
+                elseif j == ny
+                    (bx[i, ny] - bx[i, ny - 1]) / dy
+                else
+                    (bx[i, j + 1] - bx[i, j - 1]) / (2.0 * dy)
+                end
+                jz_comp[i, j] = dby_dx - dbx_dy
+            end
+            jz = jz_comp
+        end
+    end
+    max_abs_jz = isempty(jz) ? NaN : maximum(abs, jz)
+
+    return (
+        delta_psi_max = delta_psi_max,
+        E_R_peak = e_r_peak,
+        t_peak = t_peak,
+        max_abs_dbz = max_abs_dbz,
+        quadrupole_dbz_score = quad_score,
+        max_abs_jz = max_abs_jz,
+    )
+end
+
 function _dft2d_bench(A::AbstractMatrix{Float64})::Matrix{ComplexF64}
     nx, ny = size(A)
     Wx = [cis(-2π * (k - 1) * (j - 1) / nx) for k in 1:nx, j in 1:nx]
@@ -918,6 +1023,49 @@ function evaluate_contract(
 end
 
 function evaluate_contract(
+        spec::LingXiaoBase.ForceFreeReconnectionSpec,
+        res::LingXiaoBase.BenchmarkResult,
+    )::Vector{CheckResult}
+    checks = CheckResult[]
+    _check_finiteness_and_conservation!(checks, res; energy_rtol = 0.08)
+    tier = LingXiaoBase.tier_from_symbol(res.tier)
+    th = forcefree_reconnection_theory(spec, tier)
+    fm = extract_forcefree_metrics(res, spec)
+
+    if isfinite(fm.delta_psi_max)
+        _push_check!(
+            checks, "ff_reconnected_flux", :invariant, fm.delta_psi_max > 0.0,
+            fm.delta_psi_max, "> 0", "Δψ_max = $(_fmt_num(fm.delta_psi_max))",
+        )
+    end
+    if !th.expected_fast
+        if isfinite(fm.E_R_peak)
+            _push_check!(
+                checks, "ff_slow_rate", :theory, fm.E_R_peak <= th.E_R_max,
+                fm.E_R_peak, "<= $(_fmt_num(th.E_R_max, 3))",
+                "peak E_R = $(_fmt_num(fm.E_R_peak)) (max|δBz|=$(_fmt_num(fm.max_abs_dbz, 3)))",
+            )
+        end
+    else
+        if spec.profile === :physics && isfinite(fm.E_R_peak)
+            _push_check!(
+                checks, "ff_fast_rate", :theory, th.E_R_min <= fm.E_R_peak <= th.E_R_max,
+                fm.E_R_peak, "[$(_fmt_num(th.E_R_min, 3)), $(_fmt_num(th.E_R_max, 3))]",
+                "peak E_R = $(_fmt_num(fm.E_R_peak)) at t=$(_fmt_num(fm.t_peak, 3))",
+            )
+        end
+        if th.expect_hall_dbz
+            _push_check!(
+                checks, "ff_hall_dbz", :theory, fm.max_abs_dbz > 1.0e-3,
+                fm.max_abs_dbz, "> 1e-3",
+                "Hall max|δBz| = $(_fmt_num(fm.max_abs_dbz)) (quad_score=$(_fmt_num(fm.quadrupole_dbz_score, 3)))",
+            )
+        end
+    end
+    return checks
+end
+
+function evaluate_contract(
         spec::LingXiaoBase.ScaledMagnetosphere2DSpec,
         res::LingXiaoBase.BenchmarkResult,
     )::Vector{CheckResult}
@@ -1245,6 +1393,25 @@ function evaluate_parity(
                 checks, "parity_delta_psi ($pair)", :parity, rel_psi <= 0.35,
                 rel_psi, "<= 0.35",
                 "Δψ_max rel diff = $(_fmt_num(rel_psi, 3)) ($(_fmt_num(ga.delta_psi_max)) vs $(_fmt_num(gb.delta_psi_max)))",
+            )
+        end
+    elseif spec isa LingXiaoBase.ForceFreeReconnectionSpec
+        fa = extract_forcefree_metrics(res_a, spec)
+        fb = extract_forcefree_metrics(res_b, spec)
+        if isfinite(fa.delta_psi_max) && isfinite(fb.delta_psi_max) && max(fa.delta_psi_max, fb.delta_psi_max) > 0.0
+            rel_psi = abs(fa.delta_psi_max - fb.delta_psi_max) / max(fa.delta_psi_max, fb.delta_psi_max)
+            _push_check!(
+                checks, "parity_delta_psi ($pair)", :parity, rel_psi <= 0.35,
+                rel_psi, "<= 0.35",
+                "Δψ_max rel diff = $(_fmt_num(rel_psi, 3)) ($(_fmt_num(fa.delta_psi_max)) vs $(_fmt_num(fb.delta_psi_max)))",
+            )
+        end
+        if spec.profile === :physics && isfinite(fa.E_R_peak) && isfinite(fb.E_R_peak) && max(fa.E_R_peak, fb.E_R_peak) > 0.0
+            rel_er = abs(fa.E_R_peak - fb.E_R_peak) / max(fa.E_R_peak, fb.E_R_peak)
+            _push_check!(
+                checks, "parity_E_R_peak ($pair)", :parity, rel_er <= 0.45,
+                rel_er, "<= 0.45",
+                "E_R_peak rel diff = $(_fmt_num(rel_er, 3)) ($(_fmt_num(fa.E_R_peak)) vs $(_fmt_num(fb.E_R_peak)))",
             )
         end
     elseif spec isa LingXiaoBase.OrszagTang2DSpec
