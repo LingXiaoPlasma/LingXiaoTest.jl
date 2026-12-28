@@ -26,19 +26,21 @@ function _run_amrex_mpi_test(
     )
     isfile(script) || throw(ArgumentError("AMReX MPI test script not found: $script"))
     mpiexec = _find_amrex_mpiexec()
-    env_map = Dict{String, String}(k => v for (k, v) in ENV)
-    if Sys.isunix()
-        ld_key = Sys.isapple() ? "DYLD_FALLBACK_LIBRARY_PATH" : "LD_LIBRARY_PATH"
-        Sys.isapple() || delete!(env_map, ld_key)
-    end
-    env_map["OMP_NUM_THREADS"] = get(env_map, "OMP_NUM_THREADS", "1")
-    env_map["OPENBLAS_NUM_THREADS"] = get(env_map, "OPENBLAS_NUM_THREADS", "1")
+    mpiexec_env = mpiexec.env === nothing ? Dict{String, String}(k => v for (k, v) in ENV) :
+        Dict{String, String}(first(split(kv, '='; limit = 2)) => last(split(kv, '='; limit = 2)) for kv in mpiexec.env if occursin('=', kv))
+    mpiexec_env["OMP_NUM_THREADS"] = get(mpiexec_env, "OMP_NUM_THREADS", "1")
+    mpiexec_env["OPENBLAS_NUM_THREADS"] = get(mpiexec_env, "OPENBLAS_NUM_THREADS", "1")
     for (k, v) in env
-        env_map[k] = v
+        mpiexec_env[k] = v
+    end
+    julia_cmd = if Sys.isunix() && !Sys.isapple()
+        `env -u LD_LIBRARY_PATH $(Base.julia_cmd()) --startup-file=no --project=$project $script`
+    else
+        `$(Base.julia_cmd()) --startup-file=no --project=$project $script`
     end
     cmd = setenv(
-        `$mpiexec -n $ranks $(Base.julia_cmd()) --startup-file=no --project=$project $script`,
-        env_map,
+        `$(mpiexec.exec) -n $ranks $julia_cmd`,
+        mpiexec_env,
     )
     run(cmd)
     return nothing
