@@ -1,6 +1,6 @@
 name = "LingXiaoTest"
 uuid = "f7ba2add-ffdd-4721-8c66-500d843b2f9f"
-version = "0.1.1"
+version = "0.1.0"
 authors = ["Hongyang Zhou <hyzhou@umich.edu>"]
 
 [deps]
