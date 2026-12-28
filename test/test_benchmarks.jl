@@ -131,7 +131,7 @@
 
         ts_spec = LingXiaoBase.TwoStream1DSpec(; profile = :physics)
         th_ts = two_stream_theory(ts_spec, LingXiaoBase.FullKineticTier())
-        @test th_ts.gamma > 0.20
+        @test th_ts.gamma > 0.2
         t_ts = collect(range(0.0, 14.0; length = 141))
         we_ts = min.(1.5, 1.0e-3 .* exp.(2.0 .* th_ts.gamma .* t_ts))
         res_ts = LingXiaoBase.BenchmarkResult(;

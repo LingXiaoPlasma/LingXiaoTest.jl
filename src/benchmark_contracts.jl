@@ -793,7 +793,7 @@ function evaluate_contract(
         )
         if isfinite(w.amp_ratio)
             _push_check!(
-                checks, "alfven_amplitude", :invariant, 0.70 <= w.amp_ratio <= 1.25,
+                checks, "alfven_amplitude", :invariant, 0.7 <= w.amp_ratio <= 1.25,
                 w.amp_ratio, "[0.70, 1.25]",
                 "|B_k1(end)|/|B_k1(0)| = $(_fmt_num(w.amp_ratio))",
             )
@@ -853,7 +853,7 @@ function evaluate_contract(
     nk1 = get(res.timeseries, "n_k1_re", Float64[])
     if length(t) >= 4 && length(nk1) == length(t)
         w = extract_wave_frequency(t, nk1)
-        tol_w = spec.profile === :smoke ? 0.20 : 0.10
+        tol_w = spec.profile === :smoke ? 0.2 : 0.1
         rel_err = isfinite(w.omega_r) ? abs(w.omega_r - th.omega_r) / max(th.omega_r, 1.0e-12) : Inf
         _push_check!(
             checks, "iaw_omega_r", :theory, rel_err <= tol_w,
@@ -1114,7 +1114,7 @@ function evaluate_contract(
         mm.x_mp_bmag, "[$(_fmt_num(th.x_mp_range[1], 3)), $(_fmt_num(th.x_mp_range[2], 3))]",
         "magnetopause x_mp(|B|) = $(_fmt_num(mm.x_mp_bmag, 3)) d_i (By-rev = $(_fmt_num(mm.x_mp_by, 3)) d_i)",
     )
-    sheath_lo = spec.profile === :smoke ? 1.10 : th.max_ni_range[1]
+    sheath_lo = spec.profile === :smoke ? 1.1 : th.max_ni_range[1]
     _push_check!(
         checks, "ms_max_ni_sheath", :theory,
         sheath_lo <= mm.max_ni_sheath <= th.max_ni_range[2],
@@ -1210,7 +1210,7 @@ function evaluate_contract(
         res::LingXiaoBase.BenchmarkResult,
     )::Vector{CheckResult}
     checks = CheckResult[]
-    _check_finiteness_and_conservation!(checks, res; energy_rtol = 0.10, check_positivity = false)
+    _check_finiteness_and_conservation!(checks, res; energy_rtol = 0.1, check_positivity = false)
     tier = LingXiaoBase.tier_from_symbol(res.tier)
     th = two_stream_theory(spec, tier)
     tm = extract_two_stream_metrics(res, spec)
@@ -1379,7 +1379,7 @@ function evaluate_parity(
         if isfinite(wa.omega_r) && isfinite(wb.omega_r)
             rel_w = abs(wa.omega_r - wb.omega_r) / max(0.5 * (wa.omega_r + wb.omega_r), 1.0e-12)
             _push_check!(
-                checks, "parity_omega_r ($pair)", :parity, rel_w <= 0.10,
+                checks, "parity_omega_r ($pair)", :parity, rel_w <= 0.1,
                 rel_w, "<= 10%",
                 "|ω_A - ω_B|/ω = $(_fmt_num(rel_w, 3)) ($(_fmt_num(wa.omega_r)) vs $(_fmt_num(wb.omega_r)))",
             )
@@ -1443,7 +1443,7 @@ function evaluate_parity(
         if isfinite(la.omega_r) && isfinite(lb.omega_r)
             rel_w = abs(la.omega_r - lb.omega_r) / max(0.5 * (la.omega_r + lb.omega_r), 1.0e-12)
             _push_check!(
-                checks, "parity_landau_omega ($pair)", :parity, rel_w <= 0.10,
+                checks, "parity_landau_omega ($pair)", :parity, rel_w <= 0.1,
                 rel_w, "<= 0.10",
                 "|ω_A - ω_B|/ω = $(_fmt_num(rel_w, 3)) ($(_fmt_num(la.omega_r)) vs $(_fmt_num(lb.omega_r)))",
             )
@@ -1481,7 +1481,7 @@ function evaluate_parity(
         if isfinite(la.ni_wake_min) && isfinite(lb.ni_wake_min)
             dn = abs(la.ni_wake_min - lb.ni_wake_min)
             _push_check!(
-                checks, "parity_lunar_wake_min ($pair)", :parity, dn <= 0.30,
+                checks, "parity_lunar_wake_min ($pair)", :parity, dn <= 0.3,
                 dn, "<= 0.30",
                 "|ni_min_A - ni_min_B| = $(_fmt_num(dn, 3)) ($(_fmt_num(la.ni_wake_min, 3)) vs $(_fmt_num(lb.ni_wake_min, 3)))",
             )

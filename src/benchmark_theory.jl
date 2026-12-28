@@ -436,7 +436,7 @@ function lunar_wake_theory(
         mach_angle_deg = mach_angle_deg,
         fast_cone_angle_deg = fast_cone_angle_deg,
         dayside_max_ni = 1.85,
-        wake_min_ni_max = 0.70,
+        wake_min_ni_max = 0.7,
         wake_b_min = spec.profile === :smoke ? 0.95 : 1.02,
         expect_epar_wake = caps.has_hall || caps.has_charge_separation || caps.has_ion_kinetics,
     )
