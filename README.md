@@ -1,8 +1,11 @@
-<img align="right" src="https://raw.githubusercontent.com/LingXiaoPlasma/.github/main/assets/logo.svg" alt="LingXiaoPlasma logo" width="110">
+<img align="right" src="docs/src/assets/logo.svg" alt="LingXiaoPlasma logo" width="110">
 
 # LingXiaoTest.jl
 
+[![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://lingxiaoplasma.github.io/LingXiaoTest.jl/stable)
+[![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://lingxiaoplasma.github.io/LingXiaoTest.jl/dev)
 [![CI](https://github.com/LingXiaoPlasma/LingXiaoTest.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/LingXiaoPlasma/LingXiaoTest.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/LingXiaoPlasma/LingXiaoTest.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/LingXiaoPlasma/LingXiaoTest.jl)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -39,6 +42,36 @@ Heavy analysis, documentation, GPU, and parallel launchers live in `[weakdeps]` 
 using Pkg
 Pkg.add("LingXiaoTest")
 ```
+
+## Usage
+
+In a downstream package's `test/runtests.jl`:
+
+```julia
+using Test
+using LingXiaoTest
+using MyPackage
+
+@testset "MyPackage.jl" begin
+    run_hygiene_checks(
+        MyPackage;
+        ambiguities = false,
+        check_explicit_imports = true,
+        skip_implicit = (Base, Core),
+    )
+
+    @testset "Convergence & Conservation" begin
+        hs = [0.5, 0.25, 0.125, 0.0625]
+        errs = 0.2 .* hs .^ 2
+        @test verify_convergence_order(hs, errs; expected_order = 2.0).passed
+        @test check_conservation([1.0, 1.0 + 1.0e-8, 1.0 - 2.0e-8]; rtol = 1.0e-6).passed
+    end
+end
+```
+
+## Documentation
+
+Guides, doctested examples, extension details, and the API reference are available in the [documentation](https://lingxiaoplasma.github.io/LingXiaoTest.jl/dev).
 
 ## License
 

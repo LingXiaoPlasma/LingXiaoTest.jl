@@ -70,6 +70,7 @@ using SHA: sha256
             joinpath(@__DIR__, "..", "docs", "src"),
         )
         @test isempty(cov.missing_docstrings)
+        @test isempty(cov.undocumented_in_docs)
 
         mktempdir() do dir
             f = joinpath(dir, "sample.jl")
