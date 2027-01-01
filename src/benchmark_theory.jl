@@ -2,29 +2,7 @@
 # Physics-Hierarchy Theory Reference Evaluators (Analytic + PlasmaBO)
 # ==============================================================================
 
-const _FADDEEVA_N = 32
-const _FADDEEVA_L = sqrt(_FADDEEVA_N / sqrt(2.0))
-const _FADDEEVA_COEFFS = let N = _FADDEEVA_N, M = 2 * _FADDEEVA_N, L = _FADDEEVA_L
-    ks = collect((-M + 1):(M - 1))
-    ts = L .* tan.(ks .* (π / (2 * M)))
-    fs = exp.(-ts .^ 2) .* (L^2 .+ ts .^ 2)
-    ntuple(n -> sum(fs .* cos.(n .* ks .* (π / M))) / (2 * M), N)
-end
-
-function _faddeeva_w(z::ComplexF64)::ComplexF64
-    if imag(z) < 0.0
-        return 2.0 * exp(-z * z) - _faddeeva_w(-z)
-    end
-    L = _FADDEEVA_L
-    Z = (L + im * z) / (L - im * z)
-    p = 0.0 + 0.0im
-    @inbounds for n in _FADDEEVA_N:-1:1
-        p = p * Z + _FADDEEVA_COEFFS[n]
-    end
-    return 2.0 * p / (L - im * z)^2 + (1.0 / sqrt(π)) / (L - im * z)
-end
-
-@inline _plasma_Z(zeta::ComplexF64)::ComplexF64 = im * sqrt(π) * _faddeeva_w(zeta)
+@inline _plasma_Z(zeta::ComplexF64)::ComplexF64 = im * sqrt(π) * faddeeva(zeta)
 @inline _plasma_Zp(zeta::ComplexF64)::ComplexF64 = -2.0 * (1.0 + zeta * _plasma_Z(zeta))
 
 # Exact cold two-fluid parallel electromagnetic dispersion root (polished from Hall root)

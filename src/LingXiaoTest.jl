@@ -9,6 +9,7 @@ module LingXiaoTest
 
 using Aqua: Aqua
 using Batsrus: Batsrus
+using ErrorFunctions: faddeeva
 using ExplicitImports: ExplicitImports
 using LingXiaoBase: LingXiaoBase
 using PlasmaBO: PlasmaBO, BOHH, BOPBK, DispersionProblem, Wavevector, solve
